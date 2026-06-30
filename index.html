@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务管理器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            width: 100%;
+            max-width: 700px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        h1 span {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .form-row input {
+            flex: 1;
+            min-width: 200px;
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            outline: none;
+        }
+
+        .form-row input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+        }
+
+        .add-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .add-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .add-btn:active {
+            transform: translateY(0);
+        }
+
+        .task-count {
+            text-align: center;
+            color: #888;
+            margin: 20px 0 10px;
+            font-size: 14px;
+        }
+
+        .task-list {
+            list-style: none;
+            margin-top: 10px;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 18px;
+            background: #f9f9fb;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: background 0.3s, transform 0.2s;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .task-item:hover {
+            background: #f0f0f5;
+            transform: translateX(4px);
+        }
+
+        .task-item.completed {
+            opacity: 0.6;
+        }
+
+        .task-item.completed .task-name {
+            text-decoration: line-through;
+            color: #999;
+        }
+
+        .task-checkbox {
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+            accent-color: #667eea;
+            flex-shrink: 0;
+        }
+
+        .task-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .task-name {
+            font-size: 16px;
+            color: #333;
+            font-weight: 500;
+            word-break: break-all;
+        }
+
+        .task-time {
+            font-size: 13px;
+            color: #888;
+            margin-top: 4px;
+        }
+
+        .task-time.overdue {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #ccc;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 8px;
+            transition: color 0.2s, background 0.2s;
+            flex-shrink: 0;
+            line-height: 1;
+        }
+
+        .delete-btn:hover {
+            color: #e74c3c;
+            background: #fde8e8;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #bbb;
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .empty-state p {
+            font-size: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📋 <span>任务管理器</span></h1>
+
+        <div class="form-row">
+            <input type="text" id="taskInput" placeholder="请输入任务内容..." maxlength="200">
+            <input type="datetime-local" id="timeInput">
+        </div>
+
+        <button class="add-btn" id="addBtn">➕ 添加任务</button>
+
+        <p class="task-count" id="taskCount">暂无任务</p>
+
+        <ul class="task-list" id="taskList"></ul>
+    </div>
+
+    <script>
+        // ========== 数据管理 ==========
+        const STORAGE_KEY = 'task-manager-tasks';
+
+        function loadTasks() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveTasks(tasks) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        }
+
+        // ========== DOM 元素 ==========
+        const taskInput = document.getElementById('taskInput');
+        const timeInput = document.getElementById('timeInput');
+        const addBtn = document.getElementById('addBtn');
+        const taskList = document.getElementById('taskList');
+        const taskCount = document.getElementById('taskCount');
+
+        // 默认时间：明天此时
+        function getDefaultTime() {
+            const now = new Date();
+            now.setDate(now.getDate() + 1);
+            return now.toISOString().slice(0, 16);
+        }
+
+        timeInput.value = getDefaultTime();
+
+        // ========== 渲染 ==========
+        function formatTime(isoStr) {
+            if (!isoStr) return '无截止时间';
+            const d = new Date(isoStr);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            const hour = String(d.getHours()).padStart(2, '0');
+            const minute = String(d.getMinutes()).padStart(2, '0');
+            return `${year}-${month}-${day} ${hour}:${minute}`;
+        }
+
+        function isOverdue(isoStr) {
+            if (!isoStr) return false;
+            return new Date(isoStr) < new Date();
+        }
+
+        function render() {
+            const tasks = loadTasks();
+            taskList.innerHTML = '';
+
+            if (tasks.length === 0) {
+                taskList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📝</div>
+                        <p>还没有任务，快来添加一个吧！</p>
+                    </div>`;
+                taskCount.textContent = '暂无任务';
+                return;
+            }
+
+            const pending = tasks.filter(t => !t.completed).length;
+            taskCount.textContent = `共 ${tasks.length} 个任务 · ${pending} 个待完成`;
+
+            tasks.forEach((task, index) => {
+                const li = document.createElement('li');
+                li.className = `task-item${task.completed ? ' completed' : ''}`;
+
+                const timeStr = formatTime(task.time);
+                const overdue = !task.completed && isOverdue(task.time);
+                const timeClass = overdue ? 'task-time overdue' : 'task-time';
+                const overdueMark = overdue ? ' ⚠️ 已过期' : '';
+
+                li.innerHTML = `
+                    <input type="checkbox" class="task-checkbox" ${task.completed ? 'checked' : ''} data-index="${index}">
+                    <div class="task-info">
+                        <div class="task-name">${escapeHtml(task.name)}</div>
+                        <div class="${timeClass}">⏰ ${timeStr}${overdueMark}</div>
+                    </div>
+                    <button class="delete-btn" data-index="${index}" title="删除任务">✕</button>
+                `;
+
+                taskList.appendChild(li);
+            });
+
+            // 绑定事件
+            document.querySelectorAll('.task-checkbox').forEach(cb => {
+                cb.addEventListener('change', function () {
+                    toggleTask(parseInt(this.dataset.index));
+                });
+            });
+
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    deleteTask(parseInt(this.dataset.index));
+                });
+            });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ========== 操作 ==========
+        function addTask() {
+            const name = taskInput.value.trim();
+            if (!name) {
+                taskInput.focus();
+                taskInput.style.borderColor = '#e74c3c';
+                setTimeout(() => { taskInput.style.borderColor = '#e0e0e0'; }, 1500);
+                return;
+            }
+
+            const tasks = loadTasks();
+            tasks.push({
+                id: Date.now(),
+                name: name,
+                time: timeInput.value || null,
+                completed: false,
+                createdAt: new Date().toISOString()
+            });
+
+            saveTasks(tasks);
+            taskInput.value = '';
+            taskInput.focus();
+            render();
+        }
+
+        function toggleTask(index) {
+            const tasks = loadTasks();
+            if (tasks[index]) {
+                tasks[index].completed = !tasks[index].completed;
+                saveTasks(tasks);
+                render();
+            }
+        }
+
+        function deleteTask(index) {
+            const tasks = loadTasks();
+            if (tasks[index]) {
+                tasks.splice(index, 1);
+                saveTasks(tasks);
+                render();
+            }
+        }
+
+        // ========== 事件监听 ==========
+        addBtn.addEventListener('click', addTask);
+
+        taskInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                addTask();
+            }
+        });
+
+        // ========== 初始渲染 ==========
+        render();
+
+        // 每分钟检查一次过期任务，自动更新显示
+        setInterval(render, 60000);
+    </script>
+</body>
+</html>
